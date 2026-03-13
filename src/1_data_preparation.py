@@ -3,48 +3,13 @@ Speech Emotion Recognition - Data Preparation
 Bước 1: Tải và chuẩn bị dataset RAVDESS và TESS
 """
 
-import os
-import shutil
-import requests
-import zipfile
 from pathlib import Path
 import pandas as pd
 from tqdm import tqdm
 
-
-class DatasetDownloader:
-    def __init__(self, data_dir='data'):
-        self.data_dir = Path(data_dir)
-        self.raw_dir = self.data_dir / 'raw'
-        self.raw_dir.mkdir(parents=True, exist_ok=True)
-
-    def download_file(self, url, filename):
-        """Download file với progress bar"""
-        filepath = self.raw_dir / filename
-
-        if filepath.exists():
-            print(f"✓ {filename} đã tồn tại")
-            return filepath
-
-        print(f"Đang tải {filename}...")
-        response = requests.get(url, stream=True)
-        total_size = int(response.headers.get('content-length', 0))
-
-        with open(filepath, 'wb') as f, tqdm(
-            total=total_size, unit='B', unit_scale=True
-        ) as pbar:
-            for chunk in response.iter_content(chunk_size=8192):
-                f.write(chunk)
-                pbar.update(len(chunk))
-
-        return filepath
-
-    def extract_zip(self, zip_path, extract_to):
-        """Giải nén file zip"""
-        print(f"Giải nén {zip_path.name}...")
-        with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-            zip_ref.extractall(extract_to)
-        print("✓ Hoàn thành")
+# 4240 file
+# TESS       2800
+# RAVDESS    1440
 
 
 class RAVDESSParser:
@@ -175,26 +140,6 @@ def create_dataset_info():
 
 
 def main():
-    print("="*60)
-    print("SPEECH EMOTION RECOGNITION - DATA PREPARATION")
-    print("="*60)
-
-    print("\n📝 HƯỚNG DẪN TẢI DATASET:")
-    print("-" * 60)
-    print("\n1. RAVDESS Dataset (Ryerson Audio-Visual Database)")
-    print("   - Truy cập: https://zenodo.org/record/1188976")
-    print("   - Tải file: Audio_Speech_Actors_01-24.zip")
-    print("   - Giải nén vào thư mục: data/raw/RAVDESS/")
-
-    print("\n2. TESS Dataset (Toronto Emotional Speech Set)")
-    print("   - Truy cập: https://tspace.library.utoronto.ca/handle/1807/24487")
-    print("   - Tải file: TESS Toronto emotional speech set data.zip")
-    print("   - Giải nén vào thư mục: data/raw/TESS/")
-
-    print("\n" + "="*60)
-    print("SAU KHI TẢI VÀ GIẢI NÉN, CHẠY LẠI SCRIPT NÀY")
-    print("="*60)
-
     # Kiểm tra xem đã có data chưa
     data_dir = Path('data/raw')
     wav_files = list(data_dir.rglob('*.wav'))

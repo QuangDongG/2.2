@@ -2,14 +2,17 @@
 Speech Emotion Recognition - Demo
 Bước 5: Demo nhận dạng cảm xúc từ file audio mới
 """
-
-import numpy as np
+import warnings
+from pathlib import Path
+import time
 import librosa
 import matplotlib.pyplot as plt
+import numpy as np
 import seaborn as sns
-from pathlib import Path
+import sounddevice as sd
+import soundfile as sf
 from tensorflow import keras
-import warnings
+
 warnings.filterwarnings('ignore')
 
 
@@ -32,10 +35,14 @@ class EmotionPredictor:
         print(f"✓ Loaded model: {model_path}")
         print(f"✓ Classes: {', '.join(self.classes)}")
 
-    def preprocess_audio(self, filepath):
+    def preprocess_audio(self, input_audio):
         """Tiền xử lý audio (giống training)"""
         # Load
-        audio, _ = librosa.load(filepath, sr=self.sr, duration=self.duration)
+        if isinstance(input_audio, str):
+            audio, _ = librosa.load(
+                input_audio, sr=self.sr, duration=self.duration)
+        else:
+            audio = input_audio
 
         # Noise reduction
         stft = librosa.stft(audio)
@@ -167,6 +174,33 @@ class EmotionPredictor:
         plt.close()
 
         return results
+
+
+def record_audio(duration=3, sr=22050, save_path="temp_record.wav"):
+    """Record audio từ microphone"""
+    print("🎤 Recording...")
+
+    audio = sd.rec(int(duration * sr),
+                   samplerate=sr,
+                   channels=1)
+
+    sd.wait()
+    audio = audio.flatten()
+    sf.write(save_path, audio, sr)
+    print("✓ Recording finished")
+    return save_path
+
+
+def record_audio_realtime(duration=3, sr=22050):
+    """Record audio từ microphone (không lưu file)"""
+
+    audio = sd.rec(int(duration * sr),
+                   samplerate=sr,
+                   channels=1)
+
+    sd.wait()
+
+    return audio.flatten()
 
 
 def interactive_demo():
@@ -302,20 +336,93 @@ def batch_demo():
     print(f"\n✓ Đã lưu kết quả: {csv_path}")
 
 
+def microphone_demo():
+    """Demo nhận dạng cảm xúc từ microphone"""
+    print("MICROPHONE EMOTION RECOGNITION")
+
+    predictor = EmotionPredictor()
+
+    while True:
+
+        user_input = input("\nNhấn ENTER để ghi âm (q để thoát): ")
+
+        if user_input.lower() == 'q':
+            print("Thoát microphone demo")
+            break
+
+        # record audio
+        audio_path = record_audio()
+
+        # predict emotion
+        results = predictor.predict_and_visualize(audio_path)
+
+        print("\nEmotion:", results['emotion'])
+        print("Confidence:", f"{results['confidence']*100:.2f}%")
+
+
+def realtime_demo():
+    """Nhận diện cảm xúc realtime từ microphone"""
+
+    print("="*60)
+    print("REALTIME EMOTION RECOGNITION")
+    print("="*60)
+
+    predictor = EmotionPredictor()
+
+    print("\n🎤 Bắt đầu nghe microphone...")
+    print("Nhấn Ctrl + C để dừng\n")
+
+    try:
+
+        while True:
+
+            # record 3 giây
+            audio = record_audio_realtime()
+
+            # preprocess giống model
+            audio = predictor.preprocess_audio(audio)
+
+            # extract feature
+            features = predictor.extract_features(audio)
+
+            features = np.expand_dims(features, axis=0)
+
+            # predict
+            preds = predictor.model.predict(features, verbose=0)[0]
+
+            emotion = predictor.classes[np.argmax(preds)]
+            confidence = np.max(preds)
+
+            print(
+                f" {emotion.upper()}  |  Confidence: {confidence*100:.1f}%")
+
+            time.sleep(0.5)
+
+    except KeyboardInterrupt:
+
+        print("\n\nRealtime demo stopped.")
+
+
 def main():
     print("\n🎤 SPEECH EMOTION RECOGNITION DEMO 🎤\n")
     print("Chọn chế độ:")
-    print("1. Interactive Demo (từng file một)")
-    print("2. Batch Demo (xử lý nhiều file)")
-    print("3. Thoát")
+    print("1. Interactive Demo (file)")
+    print("2. Batch Demo (folder)")
+    print("3. Microphone Demo")
+    print("4. Realtime Emotion Detection")
+    print("5. Thoát")
 
-    choice = input("\nNhập lựa chọn (1/2/3): ").strip()
+    choice = input("\nNhập lựa chọn (1/2/3/4/5): ").strip()
 
     if choice == '1':
         interactive_demo()
     elif choice == '2':
         batch_demo()
     elif choice == '3':
+        microphone_demo()
+    elif choice == '4':
+        realtime_demo()
+    elif choice == '5':
         print("Tạm biệt!")
     else:
         print("Lựa chọn không hợp lệ!")
